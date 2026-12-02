@@ -1,0 +1,7 @@
+# Downloads and intermediate extracts (build.sh)
+data/
+# Release files (build.sh output; published as GitHub Release assets, never committed)
+release/
+.build/
+.swiftpm/
+.DS_Store

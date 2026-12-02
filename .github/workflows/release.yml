@@ -1,0 +1,41 @@
+# Monthly release: rebuild the extract from the latest Open Food Facts export and publish it as a
+# GitHub Release tagged with the data date. Skips the release when that tag already exists.
+name: Monthly release
+
+on:
+  schedule:
+    - cron: "0 6 3 * *"   # 06:00 UTC on the 3rd of each month
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    # macOS: the packer compresses names with Apple's LZFSE (Compression framework).
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install DuckDB
+        run: brew install duckdb
+
+      - name: Build the extract
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}   # optional; avoids Hugging Face rate limits
+        run: ./build.sh
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="$(cat release/TAG)"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; nothing to publish."
+            exit 0
+          fi
+          gh release create "$TAG" \
+            release/Barcodes.bin release/BarcodeNames.bin \
+            release/OpenFoodFacts.attribution.txt release/SHA256SUMS \
+            --title "Data $TAG" --notes-file release/REPORT.md --latest
